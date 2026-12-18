@@ -20,6 +20,13 @@ try {
   await click("Nova fazenda");
   await page.getByLabel("Nome").fill("Céu");
   await click("Cabelo 2");
+  await click("Girar à direita");
+  await click("Andar");
+  await click("Roupas");
+  await click("Calça 5");
+  await click("Acessórios");
+  await click("Acessórios 3");
+  await page.getByLabel("Cabeça").selectOption({ label: "Boné" });
   await click("Continuar");
   await click("Começar");
   await click("Ajustes");
@@ -82,6 +89,9 @@ try {
   const data = JSON.parse(await fs.readFile(path, "utf-8"));
   assert.equal(data.name, "Céu");
   assert.equal(data.hair, 1);
+  assert.equal(data.pants, 4);
+  assert.equal(data.accent, 2);
+  assert.equal(data.hat, 1);
   assert(data.x > 0);
   assert.equal(data.objects[0].type, 1);
   page.once("dialog", (dialog) => dialog.accept());

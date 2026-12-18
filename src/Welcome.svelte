@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { avatar, palettes } from "./art";
+  import Creator from "./Creator.svelte";
+  import { features } from "./wardrobe";
   import { seasons } from "./seasons";
   import { parseSave, type Save } from "./state";
   let {
@@ -16,12 +17,9 @@
   } = $props();
   let draft = $state(untrack(() => $state.snapshot(value)));
   let step = $state(untrack(() => (editing ? 1 : 0)));
-  let preview = $state<HTMLCanvasElement>();
+
   let upload = $state<HTMLInputElement>();
   let error = $state("");
-  $effect(() => {
-    if (preview) avatar(preview.getContext("2d")!, draft);
-  });
   async function read(file?: File) {
     if (!file) return;
     try {
@@ -64,40 +62,15 @@
       {#if error}<p role="alert">{error}</p>{/if}
     </div>
   {:else}
-    <div class="box panel" role="dialog" aria-label="Personalização">
+    <div
+      class="box panel"
+      class:wide={step === 1}
+      role="dialog"
+      aria-label="Personalização"
+    >
       <h2>{step === 1 ? "Seu personagem" : "Sua fazenda"}</h2>
       {#if step === 1}
-        <div class="creator">
-          <canvas class="portrait" width="32" height="40" bind:this={preview}
-          ></canvas>
-          <div>
-            <label>Nome<input maxlength="22" bind:value={draft.name} /></label>
-            {#each ["skin", "hair", "coat"] as key, i}
-              {@const prop = key as "skin" | "hair" | "coat"}
-              <small>{["Pele", "Cabelo", "Roupa"][i]}</small>
-              <div class="colors">
-                {#each palettes[i] as color, j}
-                  <button
-                    class="dot"
-                    aria-label={["Pele", "Cabelo", "Roupa"][i] + " " + (j + 1)}
-                    aria-pressed={draft[prop] === j}
-                    style:background-color={color}
-                    onclick={() => (draft[prop] = j)}
-                  ></button>
-                {/each}
-              </div>
-            {/each}
-          </div>
-        </div>
-        <label>
-          Estilo <select bind:value={draft.style}>
-            {#each ["Curto", "Coque", "Maria-chiquinha", "Gorro"] as name, j}<option
-                value={j}
-              >
-                {name}
-              </option>{/each}
-          </select>
-        </label>
+        <Creator {draft} />
       {:else}
         {#each layouts as name, j}
           <button
@@ -161,10 +134,7 @@
                   [
                     "name",
                     "farm",
-                    "skin",
-                    "hair",
-                    "coat",
-                    "style",
+                    ...features,
                     "season",
                     "particles",
                     "light",
@@ -270,43 +240,9 @@
     color: white;
     padding: 10px;
   }
-  .creator {
-    display: grid;
-    grid-template-columns: 38% 1fr;
-    gap: 14px;
-    align-items: center;
-    margin-bottom: 16px;
-  }
-  .portrait {
-    position: static;
-    width: 100%;
-    height: auto;
-    background: linear-gradient(#94d9dd 80%, #9bc55b 80%);
-    border-radius: 10px;
-    padding: 14px 0;
-  }
-  input,
-  select {
-    max-width: 100%;
-  }
-  input:not([type]) {
-    width: 100%;
-  }
-  .colors,
-  footer {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 6px;
-  }
-  .panel .colors button.dot {
-    width: 26px;
-    height: 28px;
-    padding: 0;
-    box-shadow: none;
-  }
-  .dot[aria-pressed="true"] {
-    outline: 3px solid #3d6147;
-    outline-offset: 1px;
+  .wide {
+    width: min(640px, 95vw);
+    max-height: 94dvh;
   }
   footer {
     margin-top: 22px;

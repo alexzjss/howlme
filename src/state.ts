@@ -1,3 +1,4 @@
+import { appearance, validAppearance } from "./wardrobe.ts";
 export const day = (t: number) => new Date(t).toLocaleDateString("pt-BR");
 export const stage = (planted: number, now: number) =>
   Math.min(3, Math.max(0, Math.floor((now - planted) / 60000)));
@@ -5,10 +6,7 @@ export const items = ["Banco", "Lampião", "Flores", "Cerca", "Chalé"];
 export const profile = {
   name: "Lua",
   farm: "Bosque",
-  skin: 0,
-  hair: 0,
-  coat: 0,
-  style: 0,
+  ...appearance,
   season: "Auto",
   particles: true,
 };
@@ -43,7 +41,13 @@ export const initial = () => ({
 });
 export type Save = ReturnType<typeof initial>;
 export function parseSave(json: string): Save {
-  const data = { ...profile, ...JSON.parse(json) };
+  const raw = JSON.parse(json);
+  const data = { ...profile, ...raw };
+  // Older saves encoded the beanie as a haircut.
+  if (raw.hat === undefined && raw.style !== undefined) {
+    data.hat = raw.style === 3 ? 2 : 4;
+    if (raw.style === 3) data.style = 0;
+  }
   const check = (sample: any, value: any): boolean => {
     if (Array.isArray(sample))
       return Array.isArray(value) && value.every((v) => check(sample[0], v));
@@ -69,9 +73,7 @@ export function parseSave(json: string): Save {
     !["Auto", "Primavera", "Verão", "Outono", "Inverno"].includes(
       data.season,
     ) ||
-    [data.skin, data.hair, data.coat, data.style].some(
-      (n) => ![0, 1, 2, 3].includes(n),
-    ) ||
+    !validAppearance(data) ||
     !["Auto", "Dia", "Entardecer", "Noite"].includes(data.light) ||
     !["Auto", "Sol", "Chuva", "Neve"].includes(data.weather) ||
     ![0, 2, 4, 5, 7, 9, 11].includes(data.key) ||

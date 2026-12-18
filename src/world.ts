@@ -1,3 +1,4 @@
+import { frameIndex } from "./avatar";
 import { createArt } from "./art";
 import { atmosphere } from "./seasons";
 import * as T from "three";
@@ -143,8 +144,10 @@ export function world(
     if (!visible(x, y)) return;
     const [a, b, w, h] =
       name === "hero"
-        ? [heroFrame * 32, 180, 32, 40]
-        : atlas[name as keyof typeof atlas];
+        ? [heroFrame * 32, 180, 32, 44]
+        : name === "wolf"
+          ? [670 + tail * 24, 0, 24, 24]
+          : atlas[name as keyof typeof atlas];
     uv.setXYZW(count, a / 1024, 1 - (b + h) / 512, w / 1024, h / 512);
     positions.setXYZW(
       count++,
@@ -226,7 +229,8 @@ export function world(
   let fixed: Rect[] = [],
     layout = "",
     heroFrame = 1,
-    back = false;
+    tail = 0,
+    direction = 0;
   let grove = trees;
   function arrange(s: Save) {
     layout = s.farm;
@@ -415,10 +419,21 @@ export function world(
     for (const o of s.objects)
       sprite(decorations[o.type], o.x, o.y, o.type === 4 ? 0.55 : 1);
     for (const [x, y] of lamps) sprite("lamp", x, y);
-    if (moving && dy !== 0) back = dy < 0;
-    heroFrame =
-      (back ? 3 : 0) + (moving ? Math.round(Math.sin(now / 90)) + 1 : 1);
-    sprite("hero", s.x, s.y - (moving ? Math.abs(Math.sin(now / 95)) * 3 : 0));
+    if (moving) {
+      const horizontal = s.x - oldX,
+        vertical = s.y - oldY;
+      direction =
+        Math.abs(horizontal) > Math.abs(vertical)
+          ? horizontal > 0
+            ? 1
+            : 3
+          : vertical > 0
+            ? 0
+            : 2;
+    }
+    heroFrame = frameIndex(direction, now, moving);
+    sprite("hero", s.x, s.y);
+    tail = Math.floor(now / (moving ? 165 : 420)) % 2;
     sprite("wolf", petX, petY + Math.sin(now / 300) * 0.8);
     geometry.instanceCount = count;
     houseTile.needsUpdate =

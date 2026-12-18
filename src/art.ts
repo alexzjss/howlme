@@ -1,83 +1,8 @@
+import { drawWolf } from "./companions";
 import type { Save } from "./state";
 import * as T from "three";
-export const palettes = [
-  ["#ffd49c", "#d99764", "#a76546", "#6d3e32"],
-  ["#553137", "#cf6939", "#ffcd62", "#514675"],
-  ["#35938a", "#da5541", "#5770bf", "#aa68a1"],
-];
-export function avatar(
-  c: CanvasRenderingContext2D,
-  s: Save,
-  step = 0,
-  back = false,
-) {
-  const [skin, hair, coat] = palettes.map(
-    (p, i) => p[[s.skin, s.hair, s.coat][i]],
-  );
-  const ink = "#302339";
-  function box(x: number, y: number, w: number, h: number, color: string) {
-    c.fillStyle = color;
-    c.fillRect(x, y, w, h);
-  }
-  function oval(x: number, y: number, w: number, h: number, color: string) {
-    for (let j = -h; j <= h; j++) {
-      const radius = Math.round(w * Math.sqrt(1 - (j / h) ** 2));
-      box(x - radius, y + j, 2 * radius + 1, 1, color);
-    }
-  }
-  c.clearRect(0, 0, 32, 40);
-  for (const x of [9, 17]) {
-    const lift = (x === 9 ? step : -step) > 0 ? 3 : 0;
-    box(x, 30, 6, 10 - lift, ink);
-    box(x + 1, 32, 4, 4 - lift, "#616383");
-    box(x + 1, 37 - lift, 4, 1, "#ae6644");
-  }
-  box(7, 22, 18, 12, ink);
-  box(9, 23, 14, 9, coat);
-  for (const x of [5, 22]) {
-    box(x, 24, 5, 9, ink);
-    box(x + 1, 25, 3, 5, coat);
-    box(x + 1, 30, 3, 2, skin);
-  }
-  box(10, 24, 12, 3, "#ffd66b");
-  box(14, 27, 2, 5, "#fff2b0");
-  if (back) {
-    box(10, 25, 12, 8, ink);
-    box(11, 26, 10, 6, "#c06b3e");
-    box(15, 28, 2, 2, "#ffce73");
-  }
-  if (s.style === 2)
-    for (const x of [5, 26]) {
-      oval(x, 20, 4, 8, ink);
-      oval(x, 20, 3, 7, hair);
-    }
-  oval(15, 14, 12, 11, ink);
-  oval(15, 14, 11, 10, hair);
-  if (!back) {
-    oval(15, 18, 9, 6, skin);
-    for (const x of [10, 19]) {
-      box(x, 16, 3, 5, ink);
-      box(x, 16, 1, 1, "#fff");
-      box(x - 1, 20, 4, 1, "#df8269");
-    }
-    box(14, 22, 3, 1, "#aa5542");
-    for (const x of [6, 9, 12, 16, 20, 23]) box(x, 10, 3, (x % 4) + 4, hair);
-  }
-  if (s.style === 1) {
-    oval(16, 5, 7, 5, ink);
-    oval(16, 5, 6, 4, hair);
-    box(10, 6, 12, 2, coat);
-  }
-  if (s.style === 3) {
-    oval(15, 9, 11, 8, ink);
-    oval(15, 9, 10, 7, coat);
-    box(2, 10, 28, 4, ink);
-    box(3, 10, 26, 2, "#f9b44e");
-  } else {
-    box(9, 8, 6, 1, "#ffffff50");
-    box(7, 9, 3, 1, "#ffffff50");
-  }
-}
+import { avatar } from "./avatar";
+import { features } from "./wardrobe";
 function sheet(width: number, height: number) {
   const el = document.createElement("canvas");
   el.width = width;
@@ -203,7 +128,7 @@ export function createArt() {
     previous = "";
   Promise.all(images.map((i) => i.decode())).then(() => (ready = true));
   function update(s: Save, season: number) {
-    const key = [s.skin, s.hair, s.coat, s.style, season].join();
+    const key = [season, ...features.map((k) => s[k])].join();
     if (!ready) return false;
     if (previous === key) return true;
     previous = key;
@@ -216,6 +141,29 @@ export function createArt() {
     c.clearRect(0, 0, 1024, 512);
     c.drawImage(base, 0, 0);
     lantern(c);
+    for (let i = 0; i < 2; i++) {
+      c.save();
+      c.translate(670 + i * 24, 0);
+      drawWolf(c, i);
+      c.restore();
+    }
+    // Replace the generic tabletops with planked workbenches and brass corners.
+    for (const x of [308, 346, 384, 422, 460]) {
+      c.fillStyle = "#542f34";
+      c.fillRect(x + 1, 24, 34, 7);
+      for (const y of [24, 27]) {
+        c.fillStyle = "#cc7840";
+        c.fillRect(x + 2, y, 32, 2);
+        c.fillStyle = "#ffbd64";
+        c.fillRect(x + 3, y, 27, 1);
+      }
+      for (const edge of [3, 30]) {
+        c.fillStyle = "#633c34";
+        c.fillRect(x + edge, 24, 3, 6);
+        c.fillStyle = "#ffc96a";
+        c.fillRect(x + edge + 1, 25, 1, 2);
+      }
+    }
     c.clearRect(0, 0, 634, 112);
     const half = forest.width / 2;
     for (let i = 0; i < 3; i++) {
@@ -246,10 +194,10 @@ export function createArt() {
         c.restore();
       }
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 16; i++) {
       c.save();
       c.translate(32 * i, 180);
-      avatar(c, s, (i % 3) - 1, i >= 3);
+      avatar(c, s, i);
       c.restore();
     }
     tiles.map.needsUpdate = true;

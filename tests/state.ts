@@ -60,3 +60,11 @@ test("a versão anterior mantém o diário e recebe preferências padrão", () =
   );
   assert.deepEqual(parseSave(JSON.stringify(old)), save);
 });
+test("gorro de versões anteriores passa para a camada de acessórios", () => {
+  const old: Partial<ReturnType<typeof initial>> = { ...initial(), style: 3 };
+  delete old.hat;
+  const restored = parseSave(JSON.stringify(old));
+  assert.equal(restored.hat, 2);
+  assert.equal(restored.style, 0);
+  assert.throws(() => parseSave(JSON.stringify({ ...restored, eyes: 20 })));
+});
