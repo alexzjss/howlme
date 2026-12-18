@@ -1,3 +1,5 @@
+import { createArt } from "./art";
+import { atmosphere } from "./seasons";
 import * as T from "three";
 import atlas from "./atlas.json";
 import { stage, type Save } from "./state";
@@ -40,6 +42,7 @@ export function world(
   busy: () => boolean,
   build: () => number,
   notify: (s: string) => void,
+  loaded: () => void,
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -48,17 +51,10 @@ export function world(
   });
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 2400);
   const scene = new T.Scene();
-  const loader = new T.TextureLoader();
-  function texture(name: string) {
-    const t = loader.load("./" + name + ".png");
-    t.magFilter = t.minFilter = T.NearestFilter;
-    t.generateMipmaps = false;
-    t.colorSpace = T.SRGBColorSpace;
-    return t;
-  }
+  const art = createArt();
   const ground = new T.Mesh(
     new T.PlaneGeometry(960, 600 * unit),
-    new T.MeshBasicMaterial({ map: texture("land") }),
+    new T.MeshBasicMaterial({ map: art.land }),
   );
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -75,7 +71,7 @@ export function world(
   geometry.setAttribute("tile", uv);
   geometry.setAttribute("place", positions);
   const mat = new T.ShaderMaterial({
-    uniforms: { atlas: { value: texture("atlas") } },
+    uniforms: { atlas: { value: art.tiles } },
     vertexShader: `
  attribute vec4 tile,place;
  varying vec2 coord;
@@ -145,7 +141,10 @@ export function world(
   }
   function sprite(name: string, x: number, y: number, size = 1, shade = true) {
     if (!visible(x, y)) return;
-    const [a, b, w, h] = atlas[name as keyof typeof atlas];
+    const [a, b, w, h] =
+      name === "hero"
+        ? [heroFrame * 32, 180, 32, 40]
+        : atlas[name as keyof typeof atlas];
     uv.setXYZW(count, a / 1024, 1 - (b + h) / 512, w / 1024, h / 512);
     positions.setXYZW(
       count++,
@@ -207,11 +206,43 @@ export function world(
     [-196, 144, 0],
     [165, 172, 1],
   );
-  const fixed: Rect[] = stations.map(([name, x, y]) =>
+  const lamps = [
+    [-105, 4],
+    [-34, 4],
+    [129, 27],
+    [230, 27],
+    [-182, 65],
+    [26, 102],
+    [-260, 105],
+    [267, -36],
+  ];
+  const orchard: [number, number, number][] = [];
+  for (const x of [-345, -285, -225, 250, 310, 370])
+    for (const y of [148, 205]) orchard.push([x, y, 2]);
+  const base: Rect[] = stations.map(([name, x, y]) =>
     name.startsWith("home") ? [x, y - 50, 55, 52] : [x, y - 6, 17, 10],
   );
-  for (const [x, y] of trees) fixed.push([x, y, 10, 7]);
-  fixed.push([80, -39, 45, 21], [83, -73, 49, 5]);
+  for (const [x, y] of lamps) base.push([x, y, 5, 5]);
+  let fixed: Rect[] = [],
+    layout = "",
+    heroFrame = 1,
+    back = false;
+  let grove = trees;
+  function arrange(s: Save) {
+    layout = s.farm;
+    grove = trees.filter(
+      ([x, y]) =>
+        y < -135 || Math.abs(x) > 392 || y > 220 || layout === "Bosque",
+    );
+    if (layout === "Pomar") grove = grove.concat(orchard);
+    fixed = base.concat(grove.map(([x, y]) => [x, y, 10, 7] as Rect));
+    if (blocked(s.x, s.y, fixed)) {
+      s.x = 0;
+      s.y = 10;
+    }
+  }
+
+  base.push([80, -39, 45, 21], [83, -73, 49, 5]);
   let rects: Rect[] = [];
   const keys = new Set<string>();
   let target: number[] | null = null;
@@ -317,6 +348,7 @@ export function world(
   window.addEventListener("keyup", up);
   window.addEventListener("resize", resize);
   canvas.addEventListener("pointerdown", pointer);
+  let firstFrame = true;
   let last = performance.now();
   const mobile = matchMedia("(pointer:coarse)");
 
@@ -324,6 +356,9 @@ export function world(
     if (mobile.matches && now - last < 31) return;
     const s = read(),
       time = Date.now();
+    if (layout !== s.farm) arrange(s);
+    const { night, gold, weather, season } = atmosphere(new Date(time), s);
+    if (!art.update(s, season)) return;
     const delta = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (busy() || build() !== -1) clear();
@@ -364,7 +399,7 @@ export function world(
     camera.position.set(cx, 700, cy * unit + 700);
     camera.lookAt(cx, 0, cy * unit);
     count = shadow.count = houses.count = 0;
-    for (const [x, y, i] of trees)
+    for (const [x, y, i] of grove)
       if (!(Math.abs(s.x - x) < 31 && y > s.y && y - s.y < 80))
         sprite("tree" + i, x, y);
     for (const [name, x, y] of stations)
@@ -379,6 +414,10 @@ export function world(
     });
     for (const o of s.objects)
       sprite(decorations[o.type], o.x, o.y, o.type === 4 ? 0.55 : 1);
+    for (const [x, y] of lamps) sprite("lamp", x, y);
+    if (moving && dy !== 0) back = dy < 0;
+    heroFrame =
+      (back ? 3 : 0) + (moving ? Math.round(Math.sin(now / 90)) + 1 : 1);
     sprite("hero", s.x, s.y - (moving ? Math.abs(Math.sin(now / 95)) * 3 : 0));
     sprite("wolf", petX, petY + Math.sin(now / 300) * 0.8);
     geometry.instanceCount = count;
@@ -389,6 +428,10 @@ export function world(
       houses.instanceMatrix.needsUpdate =
         true;
     renderer.render(scene, camera);
+    if (firstFrame) {
+      firstFrame = false;
+      loaded();
+    }
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(Math.round(width / 2 - cx), Math.round(height / 2 - cy));
@@ -428,53 +471,81 @@ export function world(
         4,
       );
     }
-    const hour = new Date().getHours() + new Date().getMinutes() / 60;
-    const night =
-      s.light === "Noite"
-        ? 1
-        : s.light === "Dia"
-          ? 0
-          : Math.min(1, Math.max(0, Math.abs(hour - 12.5) - 5.5) / 2);
-    const rainy =
-      s.weather === "Chuva" ||
-      (s.weather === "Auto" && Math.floor(time / 1800000) % 5 === 0);
+    const rainy = weather === "Chuva";
+    const snow = weather === "Neve";
+    ctx.fillStyle = "rgba(255,110,24," + gold * 0.29 + ")";
+    ctx.fillRect(-480, -300, 960, 600);
     ctx.fillStyle =
-      "rgba(35,32,91," + (night * 0.36 + (rainy ? 0.09 : 0)) + ")";
+      "rgba(16,21,81," + (night * 0.58 + (rainy ? 0.09 : 0)) + ")";
     ctx.fillRect(-480, -300, 960, 600);
     if (night) {
       ctx.globalCompositeOperation = "lighter";
       for (const [name, x, y] of stations) {
         if (!name.startsWith("home")) continue;
         ctx.fillStyle = "rgba(255,168,44," + night * 0.68 + ")";
-        for (const offset of [-39, -31, 22, 30]) {
-          for (const top of [-38, -29]) ctx.fillRect(x + offset, y + top, 6, 7);
+        for (const offset of [-41, -34, 29, 36]) {
+          for (const top of [-41, -34]) ctx.fillRect(x + offset, y + top, 6, 7);
         }
-        ctx.fillRect(x - 6, y - 37, 11, 8);
+        ctx.fillRect(x - 6, y - 75, 11, 9);
       }
       for (const [x, y] of [
+        ...lamps.map(([x, y]) => [x, y - 26]),
         [-70, -61],
         [-304, 49],
         [315, -95],
         ...s.objects.filter((o) => o.type === 1).map((o) => [o.x, o.y - 25]),
       ]) {
         const glow = ctx.createRadialGradient(x, y, 0, x, y, 66);
-        glow.addColorStop(0, "rgba(255,156,40," + night * 0.52 + ")");
+        glow.addColorStop(
+          0,
+          "rgba(255,156,40," +
+            night * (0.73 + 0.04 * Math.sin(now / 280 + x)) +
+            ")",
+        );
         glow.addColorStop(1, "transparent");
         ctx.fillStyle = glow;
+        ctx.globalCompositeOperation = "destination-out";
         ctx.fillRect(x - 66, y - 66, 132, 132);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 0.32;
+        ctx.fillRect(x - 66, y - 66, 132, 132);
+        ctx.globalAlpha = 1;
       }
     }
     ctx.restore();
-    for (let i = 0; i < (rainy ? 230 : 32); i++) {
+    const vignette = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      0,
+      width / 2,
+      height / 2,
+      Math.hypot(width, height) / 2,
+    );
+    vignette.addColorStop(0.38, "transparent");
+    vignette.addColorStop(1, "rgba(13,14,50," + (0.22 + night * 0.34) + ")");
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, width, height);
+    if (!s.particles) return;
+    for (let i = 0; i < (rainy ? 230 : snow ? 135 : 40); i++) {
       const x = Math.floor((i * 137 + now * 0.009) % width),
-        y = Math.floor((i * 73 + now * (rainy ? 0.19 : 0.005)) % height);
-      ctx.fillStyle = rainy ? "#d8faff90" : "#fffaa9";
-      ctx.fillRect(x, y, rainy ? 1 : 2, rainy ? 6 : 1);
+        y = Math.floor(
+          (i * 73 + now * (rainy ? 0.19 : snow ? 0.03 : 0.008)) % height,
+        );
+      ctx.fillStyle = rainy
+        ? "#d8faff90"
+        : snow
+          ? "white"
+          : night > 0.5
+            ? "#fff799"
+            : ["#ffcee4", "#fffaa9", "#ec7634", "#d7faff"][season];
+      ctx.fillRect(x, y, rainy ? 1 : 2, rainy ? 6 : snow ? 2 : 1);
     }
   }
   renderer.setAnimationLoop(frame);
   return () => {
     renderer.setAnimationLoop(null);
+    art.tiles.dispose();
+    art.land.dispose();
     renderer.dispose();
     fx.remove();
     window.removeEventListener("keydown", down);

@@ -17,6 +17,11 @@ try {
   await page.screenshot({ path: "/tmp/view.png" });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
+  await click("Nova fazenda");
+  await page.getByLabel("Nome").fill("Céu");
+  await click("Cabelo 2");
+  await click("Continuar");
+  await click("Começar");
   await click("Ajustes");
   await page.getByLabel("Luz").selectOption({ label: "Dia" });
   await page.getByLabel("Clima").selectOption({ label: "Sol" });
@@ -75,6 +80,8 @@ try {
   const path = await (await download).path();
   const fs = await import("node:fs/promises");
   const data = JSON.parse(await fs.readFile(path, "utf-8"));
+  assert.equal(data.name, "Céu");
+  assert.equal(data.hair, 1);
   assert(data.x > 0);
   assert.equal(data.objects[0].type, 1);
   page.once("dialog", (dialog) => dialog.accept());

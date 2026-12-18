@@ -29,3 +29,34 @@ test("restaura o progresso e recusa decoração desconhecida", () => {
   assert.throws(() => parseSave(JSON.stringify(save)));
   assert.throws(() => parseSave("{}"));
 });
+import { profile } from "../src/state.ts";
+import { seasonIndex, atmosphere } from "../src/seasons.ts";
+test("quatro partes do mês pelo horário local", () => {
+  for (const [year, month, days] of [
+    [2024, 1, 29],
+    [2025, 1, 28],
+    [2025, 3, 30],
+    [2025, 6, 31],
+  ]) {
+    for (let q = 1; q <= 4; q++) {
+      const at = new Date(year, month, 1, q * days * 6);
+      assert.equal(seasonIndex(at), q % 4);
+      assert.equal(seasonIndex(new Date(+at - 1)), q - 1);
+    }
+  }
+});
+test("preferências manuais substituem o relógio", () => {
+  const at = new Date(2026, 4, 1, 12);
+  assert.deepEqual(
+    atmosphere(at, { season: "Inverno", weather: "Neve", light: "Noite" }),
+    { season: 3, weather: "Neve", night: 1, gold: 0 },
+  );
+});
+test("a versão anterior mantém o diário e recebe preferências padrão", () => {
+  const save = initial();
+  save.notes.push({ text: "Uma tarde", date: "ontem", mood: "Feliz" });
+  const old = Object.fromEntries(
+    Object.entries(save).filter(([k]) => !(k in profile)),
+  );
+  assert.deepEqual(parseSave(JSON.stringify(old)), save);
+});

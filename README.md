@@ -29,3 +29,11 @@ Execute `npm test` para as regras de tempo e importação. O build executa svelt
 ## GitHub Pages
 
 Em Settings → Pages, escolha GitHub Actions como origem. O fluxo em `.github/workflows/pages.yml` testa, gera e publica `dist` em pushes para main ou por execução manual. Para o plano gratuito do GitHub, use um repositório público. A base relativa permite servir o jogo sob /howlme/. O jogo dispensa login e backend.
+
+## Primeiro acesso e ambientação
+
+Em Nova fazenda, escolha nome, pele, cabelo, roupa e estilo. O Bosque tem mata fechada e lanternas, o Pomar concentra macieiras ao sul e o Prado abre espaço para construir. Para mudar depois, abra Ajustes → Personalizar. Importar histórico aceita o JSON da versão anterior. Quem já tem um jogo salvo neste navegador entra direto na fazenda.
+
+O mês local é dividido em quatro intervalos iguais de primavera, verão, outono e inverno. Em meses de 31 dias, as mudanças ocorrem no dia 8 às 18h, dia 16 às 12h e dia 24 às 6h. O clima é simulado offline a cada duas horas conforme a estação. Você pode fixar uma estação, escolher luz e clima e desligar as partículas.
+
+A abertura e as árvores e casas usam as ilustrações originais bosque.png e forest.png. O módulo src/art.ts compõe os sprites e aplica as paletas sazonais em tempo de execução sobre o atlas e o terreno base de art.py.

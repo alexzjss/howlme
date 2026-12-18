@@ -2,8 +2,19 @@ export const day = (t: number) => new Date(t).toLocaleDateString("pt-BR");
 export const stage = (planted: number, now: number) =>
   Math.min(3, Math.max(0, Math.floor((now - planted) / 60000)));
 export const items = ["Banco", "Lampião", "Flores", "Cerca", "Chalé"];
+export const profile = {
+  name: "Lua",
+  farm: "Bosque",
+  skin: 0,
+  hair: 0,
+  coat: 0,
+  style: 0,
+  season: "Auto",
+  particles: true,
+};
 export const initial = () => ({
   version: 1,
+  ...profile,
   x: 0,
   y: 10,
   roof: 0,
@@ -32,7 +43,7 @@ export const initial = () => ({
 });
 export type Save = ReturnType<typeof initial>;
 export function parseSave(json: string): Save {
-  const data = JSON.parse(json);
+  const data = { ...profile, ...JSON.parse(json) };
   const check = (sample: any, value: any): boolean => {
     if (Array.isArray(sample))
       return Array.isArray(value) && value.every((v) => check(sample[0], v));
@@ -54,8 +65,15 @@ export function parseSave(json: string): Save {
   };
   if (
     !check(template, data) ||
-    !["Auto", "Dia", "Noite"].includes(data.light) ||
-    !["Auto", "Sol", "Chuva"].includes(data.weather) ||
+    !["Bosque", "Pomar", "Prado"].includes(data.farm) ||
+    !["Auto", "Primavera", "Verão", "Outono", "Inverno"].includes(
+      data.season,
+    ) ||
+    [data.skin, data.hair, data.coat, data.style].some(
+      (n) => ![0, 1, 2, 3].includes(n),
+    ) ||
+    !["Auto", "Dia", "Entardecer", "Noite"].includes(data.light) ||
+    !["Auto", "Sol", "Chuva", "Neve"].includes(data.weather) ||
     ![0, 2, 4, 5, 7, 9, 11].includes(data.key) ||
     ![1, 15, 25, 45, 60].includes(data.minutes) ||
     data.left < 0 ||

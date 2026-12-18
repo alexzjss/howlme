@@ -7,7 +7,10 @@ export default defineConfig({
     svelte(),
     VitePWA({
       registerType: "autoUpdate",
-      workbox: { globPatterns: ["**/*.{js,css,html,png,woff2}"] },
+      workbox: {
+        maximumFileSizeToCacheInBytes: 5000000,
+        globPatterns: ["**/*.{js,css,html,png,woff2}"],
+      },
       manifest: {
         lang: "pt-BR",
         name: "howlme",

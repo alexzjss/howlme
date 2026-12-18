@@ -311,3 +311,14 @@ aside {
     font-size: 13px;
   }
 }
+.loading {
+  position: fixed;
+  inset: 0;
+  background: #182049;
+  color: #ffedc3;
+  display: grid;
+  place-items: center;
+  font:
+    600 24px "Pixelify Sans",
+    monospace;
+}
